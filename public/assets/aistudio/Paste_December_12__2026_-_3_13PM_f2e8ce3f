@@ -1,0 +1,958 @@
+Here is the complete **Google AI Studio Build Prompt** along with the full, self-contained **HTML/CSS/JS source code** (`muggu_timelapse_studio.html`) so you can paste either the prompt or the exact working code directly into Google AI Studio and keep building.
+
+---
+
+### 1. Google AI Studio Build Prompt (Copy & Paste)
+
+> Build a 100% client-side, zero-API, zero-paid-service web application called **Sukravaram Muggulu Timelapse Studio** using pure HTML5 Canvas, Tailwind CSS, and browser-native `MediaRecorder` (`canvas.captureStream(30)`).
+> **Core Requirements:**
+> 1. **Zero Paid APIs or Backend:** Everything runs locally in the browser with no Gemini/Veo API calls, no server required, and free `.webm` video + `.png` snapshot exports.
+> 2. **Single-Hand Continuous Stroke-by-Stroke Timelapse:**
+> * Draw a top-down traditional Indian courtyard surface (dark slate stone or deep reddish-brown clay floor) with soft morning sunlight gradients and subtle floor texture.
+> * Render a realistic top-down hand wearing red, green, and gold bangles pinching white rice powder / chalk that smoothly traces the exact active tip of every stroke in sequence, releasing subtle falling rice-powder particles along the drawn path.
+> * First animate the dot grid (`pulli` / `chukkalu`) appearing dot-by-dot, followed by continuous symmetrical strokes connecting around the dots.
+> 
+> 
+> 3. **Built-in Traditional Presets + Custom Radial Symmetry Draw Mode:**
+> * Include 3 procedural presets: *Sukravaram Lotus (5×5 Dots)*, *Sacred Star & Conch (7×7 Dots)*, and *Auspicious Deepam & Kolam Loops*.
+> * Include an interactive **Custom Draw Mode** with toggleable dot grids (`0`, `5×5`, `7×7`) and `1×`, `4-way`, or `8-way` radial symmetry so any stroke drawn by the user automatically mirrors symmetrically and plays back with the animated hand.
+> 
+> 
+> 4. **Playback & Export Controls:**
+> * Play/Pause, Restart, interactive timeline scrubber (`0%–100%`), speed selector (`1×` ~10s, `2×`, `4×`, `8×`), toggleable hand visibility, floor theme switcher (Dark Slate / Red Courtyard), and aspect ratio switcher (**16:9 YouTube** vs **9:16 Shorts/Reels**).
+> * One-click **Export Video (.webm)** that records the full 10-second timelapse from `0%` to `100%` cleanly without UI overlays and downloads automatically, plus **Save Image (.png)**.
+> 
+> 
+> 
+> 
+
+---
+
+### 2. Full Standalone Code (`muggu_timelapse_studio.html`)
+
+You can save this as `muggu_timelapse_studio.html` or paste it directly into Google AI Studio's code editor to extend it further:
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sukravaram Muggulu Timelapse Studio (100% Free Client-Side)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #14110f;
+      color: #f5efe6;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    canvas {
+      touch-action: none;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    }
+    input[type="range"] {
+      accent-color: #eab308;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="border-b border-stone-800 bg-stone-950/90 px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-full bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-amber-300 font-bold text-lg">
+        ❀
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-semibold tracking-wide text-amber-200">
+          Sukravaram Muggulu Timelapse Studio
+        </h1>
+        <p class="text-xs text-stone-400">
+          100% Browser-Native • Single-Hand Continuous Stroke Animation • Zero Paid APIs
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="btnSavePng" class="px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-xs font-medium text-stone-200 border border-stone-700 transition">
+        Save PNG
+      </button>
+      <button id="btnRecordVideo" class="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-bold shadow-lg shadow-amber-500/20 transition flex items-center gap-1.5">
+        <span id="recDot" class="w-2 h-2 rounded-full bg-red-600"></span>
+        <span id="recLabel">Export 10s Video (.webm)</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-7xl w-full mx-auto">
+
+    <!-- Left Controls Panel -->
+    <aside class="lg:col-span-4 bg-stone-900/80 border border-stone-800 rounded-2xl p-4 flex flex-col gap-4 h-fit">
+
+      <!-- Mode Switch -->
+      <div>
+        <label class="block text-xs uppercase tracking-wider text-stone-400 mb-2 font-semibold">1. Mode & Preset</label>
+        <div class="grid grid-cols-2 gap-2 mb-2">
+          <button id="modePresetBtn" class="py-2 px-3 rounded-xl text-xs font-semibold bg-amber-500 text-stone-950 transition">
+            Traditional Presets
+          </button>
+          <button id="modeDrawBtn" class="py-2 px-3 rounded-xl text-xs font-semibold bg-stone-800 text-stone-300 hover:bg-stone-700 transition">
+            Custom Draw Mode
+          </button>
+        </div>
+
+        <div id="presetControls" class="space-y-2">
+          <select id="presetSelect" class="w-full bg-stone-950 border border-stone-700 rounded-xl px-3 py-2 text-sm text-amber-100 focus:outline-none focus:border-amber-400">
+            <option value="lotus">Sukravaram Lotus (5×5 Dots)</option>
+            <option value="star">Sacred Star & Petals (7×7 Dots)</option>
+            <option value="deepam">Auspicious Kolam Loops (5×5 Dots)</option>
+          </select>
+        </div>
+
+        <div id="drawControls" class="hidden space-y-2.5 pt-1">
+          <div class="flex items-center justify-between text-xs text-stone-300">
+            <span>Radial Symmetry:</span>
+            <select id="symmetrySelect" class="bg-stone-950 border border-stone-700 rounded-lg px-2 py-1 text-xs text-amber-200">
+              <option value="1">1× (Single Stroke)</option>
+              <option value="4" selected>4-Way Symmetry</option>
+              <option value="8">8-Way Mandala</option>
+            </select>
+          </div>
+          <div class="flex items-center justify-between text-xs text-stone-300">
+            <span>Dot Grid (Chukkalu):</span>
+            <select id="gridSelect" class="bg-stone-950 border border-stone-700 rounded-lg px-2 py-1 text-xs text-amber-200">
+              <option value="0">None</option>
+              <option value="5" selected>5 × 5 Grid</option>
+              <option value="7">7 × 7 Grid</option>
+            </select>
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button id="btnUndo" class="flex-1 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-xs font-medium border border-stone-700">
+              Undo Stroke
+            </button>
+            <button id="btnClear" class="flex-1 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900/60 text-red-200 text-xs font-medium border border-red-800/50">
+              Clear Canvas
+            </button>
+          </div>
+          <p class="text-[11px] text-amber-300/80 leading-relaxed">
+            Draw directly on the floor canvas; every stroke is recorded and replayed sequentially by the single hand.
+          </p>
+        </div>
+      </div>
+
+      <hr class="border-stone-800" />
+
+      <!-- Visual Style -->
+      <div class="space-y-3">
+        <label class="block text-xs uppercase tracking-wider text-stone-400 font-semibold">2. Courtyard & Format</label>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <span class="block text-[11px] text-stone-400 mb-1">Floor Surface</span>
+            <select id="floorSelect" class="w-full bg-stone-950 border border-stone-700 rounded-xl px-2.5 py-1.5 text-xs text-stone-200">
+              <option value="slate">Dark Slate Courtyard</option>
+              <option value="red">Red Oxide / Clay Floor</option>
+            </select>
+          </div>
+          <div>
+            <span class="block text-[11px] text-stone-400 mb-1">Aspect Ratio</span>
+            <select id="aspectSelect" class="w-full bg-stone-950 border border-stone-700 rounded-xl px-2.5 py-1.5 text-xs text-stone-200">
+              <option value="16:9">16:9 (YouTube)</option>
+              <option value="9:16">9:16 (Shorts / Reels)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-1">
+          <label class="flex items-center gap-2 text-xs text-stone-300 cursor-pointer">
+            <input id="toggleHand" type="checkbox" checked class="rounded accent-amber-500" />
+            Show Single Hand Drawing
+          </label>
+          <label class="flex items-center gap-2 text-xs text-stone-300 cursor-pointer">
+            <input id="toggleDecor" type="checkbox" checked class="rounded accent-amber-500" />
+            Brass Bowl & Marigold
+          </label>
+        </div>
+      </div>
+
+      <hr class="border-stone-800" />
+
+      <!-- Playback Controls -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <label class="text-xs uppercase tracking-wider text-stone-400 font-semibold">3. Timelapse Playback</label>
+          <span id="progressLabel" class="text-xs font-mono text-amber-300">0% (0.0s / 10.0s)</span>
+        </div>
+
+        <input id="timelineSlider" type="range" min="0" max="1000" value="0" class="w-full cursor-pointer" />
+
+        <div class="flex items-center gap-2">
+          <button id="btnPlayPause" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+            Pause
+          </button>
+          <button id="btnRestart" class="px-3 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-xs font-semibold border border-stone-700 transition">
+            Restart
+          </button>
+          <select id="speedSelect" class="bg-stone-950 border border-stone-700 rounded-xl px-2.5 py-2 text-xs text-amber-200 font-semibold">
+            <option value="1" selected>1× (10s)</option>
+            <option value="2">2× (5s)</option>
+            <option value="4">4× (2.5s)</option>
+          </select>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center Canvas Stage -->
+    <section class="lg:col-span-8 flex flex-col items-center justify-center bg-stone-900/40 border border-stone-800/80 rounded-2xl p-4 relative overflow-hidden">
+      <div id="recordingBanner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-10 bg-red-600/95 text-white text-xs font-bold px-3.5 py-1 rounded-full shadow-lg flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
+        Recording 10s Timelapse... Please wait
+      </div>
+
+      <canvas id="mugguCanvas" width="960" height="540" class="rounded-xl max-w-full max-h-[74vh] object-contain border border-stone-700/70"></canvas>
+    </section>
+
+  </main>
+
+  <script>
+    const canvas = document.getElementById('mugguCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // UI Elements
+    const modePresetBtn = document.getElementById('modePresetBtn');
+    const modeDrawBtn = document.getElementById('modeDrawBtn');
+    const presetControls = document.getElementById('presetControls');
+    const drawControls = document.getElementById('drawControls');
+    const presetSelect = document.getElementById('presetSelect');
+    const symmetrySelect = document.getElementById('symmetrySelect');
+    const gridSelect = document.getElementById('gridSelect');
+    const floorSelect = document.getElementById('floorSelect');
+    const aspectSelect = document.getElementById('aspectSelect');
+    const toggleHand = document.getElementById('toggleHand');
+    const toggleDecor = document.getElementById('toggleDecor');
+    const timelineSlider = document.getElementById('timelineSlider');
+    const progressLabel = document.getElementById('progressLabel');
+    const btnPlayPause = document.getElementById('btnPlayPause');
+    const btnRestart = document.getElementById('btnRestart');
+    const speedSelect = document.getElementById('speedSelect');
+    const btnUndo = document.getElementById('btnUndo');
+    const btnClear = document.getElementById('btnClear');
+    const btnSavePng = document.getElementById('btnSavePng');
+    const btnRecordVideo = document.getElementById('btnRecordVideo');
+    const recordingBanner = document.getElementById('recordingBanner');
+    const recLabel = document.getElementById('recLabel');
+
+    // State
+    let appMode = 'preset'; // 'preset' | 'draw'
+    let isPlaying = true;
+    let progress = 0; // 0 to 1
+    let baseDurationSec = 10.0;
+    let playbackSpeed = 1;
+    let lastTimestamp = performance.now();
+    let isRecording = false;
+
+    let dots = [];
+    let strokes = []; // Array of arrays of {x, y} normalized to [-1, 1] space
+    let userStrokes = [];
+    let currentDrawStroke = null;
+    let powderParticles = [];
+    let floorNoiseCanvas = null;
+
+    // Pre-generate textured courtyard background
+    function buildFloorTexture() {
+      floorNoiseCanvas = document.createElement('canvas');
+      floorNoiseCanvas.width = canvas.width;
+      floorNoiseCanvas.height = canvas.height;
+      const fctx = floorNoiseCanvas.getContext('2d');
+
+      const isRed = floorSelect.value === 'red';
+      fctx.fillStyle = isRed ? '#3b1812' : '#1e2124';
+      fctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Subtle stone/clay grain
+      for (let i = 0; i < 16000; i++) {
+        const x = Math.random() * canvas.width;
+        const y = Math.random() * canvas.height;
+        const r = Math.random() * 1.6;
+        fctx.fillStyle = Math.random() > 0.5
+          ? (isRed ? 'rgba(255,210,190,0.035)' : 'rgba(255,255,255,0.035)')
+          : 'rgba(0,0,0,0.08)';
+        fctx.beginPath();
+        fctx.arc(x, y, r, 0, Math.PI * 2);
+        fctx.fill();
+      }
+
+      // Courtyard stone tile seams for dark slate
+      if (!isRed) {
+        fctx.strokeStyle = 'rgba(0,0,0,0.28)';
+        fctx.lineWidth = 2;
+        const step = 180;
+        for (let x = step; x < canvas.width; x += step) {
+          fctx.beginPath();
+          fctx.moveTo(x, 0);
+          fctx.lineTo(x, canvas.height);
+          fctx.stroke();
+        }
+        for (let y = step; y < canvas.height; y += step) {
+          fctx.beginPath();
+          fctx.moveTo(0, y);
+          fctx.lineTo(canvas.width, y);
+          fctx.stroke();
+        }
+      }
+
+      // Gentle morning sunlight diagonal wash
+      const sunGrad = fctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      sunGrad.addColorStop(0, 'rgba(255, 236, 195, 0.13)');
+      sunGrad.addColorStop(0.55, 'rgba(255, 220, 170, 0.03)');
+      sunGrad.addColorStop(1, 'rgba(0, 0, 0, 0.35)');
+      fctx.fillStyle = sunGrad;
+      fctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    // Generate N x N Dot Grid in normalized [-0.72, 0.72] coordinates
+    function createDotGrid(n) {
+      const list = [];
+      if (n <= 0) return list;
+      const span = 1.24;
+      const step = n > 1 ? span / (n - 1) : 0;
+      const start = -span / 2;
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          list.push({ x: start + c * step, y: start + r * step });
+        }
+      }
+      return list;
+    }
+
+    // Helper: Sample smooth curve points
+    function sampleCurve(fn, steps = 60) {
+      const pts = [];
+      for (let i = 0; i <= steps; i++) {
+        pts.push(fn(i / steps));
+      }
+      return pts;
+    }
+
+    function rotatePt(pt, angle) {
+      const c = Math.cos(angle);
+      const s = Math.sin(angle);
+      return { x: pt.x * c - pt.y * s, y: pt.x * s + pt.y * c };
+    }
+
+    // Build Traditional Sukravaram Muggulu Presets
+    function loadPreset(name) {
+      dots = [];
+      strokes = [];
+      powderParticles = [];
+
+      if (name === 'lotus') {
+        dots = createDotGrid(5);
+
+        // Central circle & inner lotus ring
+        strokes.push(sampleCurve(t => ({
+          x: 0.14 * Math.cos(t * Math.PI * 2),
+          y: 0.14 * Math.sin(t * Math.PI * 2)
+        }), 48));
+
+        strokes.push(sampleCurve(t => {
+          const a = t * Math.PI * 2;
+          const r = 0.24 + 0.06 * Math.cos(8 * a);
+          return { x: r * Math.cos(a), y: r * Math.sin(a) };
+        }, 90));
+
+        // 4 Symmetrical Lotus Petals (Top, Right, Bottom, Left)
+        const basePetal = [
+          ...sampleCurve(t => ({
+            x: -0.22 * (1 - t),
+            y: -0.28 - 0.42 * Math.sin(t * Math.PI * 0.5)
+          }), 30),
+          ...sampleCurve(t => ({
+            x: 0.22 * t,
+            y: -0.70 + 0.42 * (1 - Math.cos(t * Math.PI * 0.5))
+          }), 30)
+        ];
+
+        const sideLeafletL = sampleCurve(t => ({
+          x: -0.14 - 0.22 * Math.sin(t * Math.PI),
+          y: -0.34 - 0.24 * t
+        }), 28);
+
+        const sideLeafletR = sampleCurve(t => ({
+          x: 0.14 + 0.22 * Math.sin(t * Math.PI),
+          y: -0.34 - 0.24 * t
+        }), 28);
+
+        for (let k = 0; k < 4; k++) {
+          const ang = (k * Math.PI) / 2;
+          strokes.push(basePetal.map(p => rotatePt(p, ang)));
+          strokes.push(sideLeafletL.map(p => rotatePt(p, ang)));
+          strokes.push(sideLeafletR.map(p => rotatePt(p, ang)));
+        }
+
+        // Corner decorative loops
+        const cornerLoop = sampleCurve(t => {
+          const a = t * Math.PI * 2;
+          return {
+            x: 0.48 + 0.12 * Math.cos(a),
+            y: 0.48 + 0.12 * Math.sin(a)
+          };
+        }, 36);
+        for (let k = 0; k < 4; k++) {
+          strokes.push(cornerLoop.map(p => rotatePt(p, (k * Math.PI) / 2)));
+        }
+
+      } else if (name === 'star') {
+        dots = createDotGrid(7);
+
+        // Interlocking sacred squares (Ashtalakshmi star)
+        const sq1 = [
+          { x: -0.38, y: -0.38 }, { x: 0.38, y: -0.38 },
+          { x: 0.38, y: 0.38 }, { x: -0.38, y: 0.38 }, { x: -0.38, y: -0.38 }
+        ];
+        strokes.push(sq1);
+        strokes.push(sq1.map(p => rotatePt(p, Math.PI / 4)));
+
+        // Outer scalloped lotus border
+        strokes.push(sampleCurve(t => {
+          const a = t * Math.PI * 2;
+          const r = 0.62 + 0.10 * Math.abs(Math.sin(6 * a));
+          return { x: r * Math.cos(a), y: r * Math.sin(a) };
+        }, 120));
+
+        // Center bindu spiral
+        strokes.push(sampleCurve(t => {
+          const a = t * Math.PI * 4;
+          const r = 0.16 * t;
+          return { x: r * Math.cos(a), y: r * Math.sin(a) };
+        }, 50));
+
+      } else if (name === 'deepam') {
+        dots = createDotGrid(5);
+
+        // Continuous Sikku Kolam figure-8 weaves
+        for (let k = 0; k < 2; k++) {
+          const ang = (k * Math.PI) / 2;
+          const wave = sampleCurve(t => {
+            const s = (t - 0.5) * 1.35;
+            return {
+              x: s,
+              y: 0.24 * Math.sin(t * Math.PI * 4)
+            };
+          }, 80);
+          strokes.push(wave.map(p => rotatePt(p, ang)));
+        }
+
+        // Outer auspicious frame with curved corners
+        const frame = sampleCurve(t => {
+          const a = t * Math.PI * 2;
+          const r = 0.66 + 0.06 * Math.cos(4 * a);
+          return { x: r * Math.cos(a), y: r * Math.sin(a) };
+        }, 100);
+        strokes.push(frame);
+      }
+    }
+
+    // Coordinate helpers: normalized [-1, 1] <-> canvas pixels
+    function getStageTransform() {
+      const cx = canvas.width * 0.48;
+      const cy = canvas.height * 0.50;
+      const radius = Math.min(canvas.width, canvas.height) * 0.43;
+      return { cx, cy, radius };
+    }
+
+    function toCanvas(pt) {
+      const { cx, cy, radius } = getStageTransform();
+      return { x: cx + pt.x * radius, y: cy + pt.y * radius };
+    }
+
+    function toNorm(px, py) {
+      const { cx, cy, radius } = getStageTransform();
+      return { x: (px - cx) / radius, y: (py - cy) / radius };
+    }
+
+    // Draw textured rice-powder stroke segment
+    function drawRiceStroke(points, maxIdxFloat) {
+      if (points.length < 2 || maxIdxFloat <= 0) return null;
+      const fullIdx = Math.min(points.length - 1, Math.floor(maxIdxFloat));
+      const frac = maxIdxFloat - fullIdx;
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Soft powder glow/shadow on floor
+      ctx.strokeStyle = 'rgba(255, 250, 240, 0.28)';
+      ctx.lineWidth = 8.5;
+      ctx.beginPath();
+      let p0 = toCanvas(points[0]);
+      ctx.moveTo(p0.x, p0.y);
+      for (let i = 1; i <= fullIdx; i++) {
+        const p = toCanvas(points[i]);
+        ctx.lineTo(p.x, p.y);
+      }
+      let tip = toCanvas(points[fullIdx]);
+      if (fullIdx < points.length - 1 && frac > 0) {
+        const nextP = toCanvas(points[fullIdx + 1]);
+        tip = {
+          x: tip.x + (nextP.x - tip.x) * frac,
+          y: tip.y + (nextP.y - tip.y) * frac
+        };
+        ctx.lineTo(tip.x, tip.y);
+      }
+      ctx.stroke();
+
+      // Crisp inner white rice powder line
+      ctx.strokeStyle = '#fcfaf5';
+      ctx.lineWidth = 4.2;
+      ctx.stroke();
+      ctx.restore();
+
+      return tip;
+    }
+
+    // Draw decorative brass rice bowl & marigold flowers in corner
+    function drawCourtyardDecor() {
+      if (!toggleDecor.checked) return;
+      const bx = canvas.width - 92;
+      const by = canvas.height - 95;
+
+      ctx.save();
+      // Shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.beginPath();
+      ctx.ellipse(bx + 6, by + 10, 44, 40, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Brass bowl rim
+      const brassGrad = ctx.createRadialGradient(bx - 12, by - 12, 6, bx, by, 44);
+      brassGrad.addColorStop(0, '#f6d365');
+      brassGrad.addColorStop(0.7, '#b78628');
+      brassGrad.addColorStop(1, '#6e4c11');
+      ctx.fillStyle = brassGrad;
+      ctx.beginPath();
+      ctx.arc(bx, by, 42, 0, Math.PI * 2);
+      ctx.fill();
+
+      // White rice flour inside bowl
+      ctx.fillStyle = '#f5f1e8';
+      ctx.beginPath();
+      ctx.arc(bx, by, 33, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Marigold flower beside bowl
+      const fx = bx - 58;
+      const fy = by + 26;
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI * 2) / 12;
+        ctx.fillStyle = i % 2 === 0 ? '#f59e0b' : '#ea580c';
+        ctx.beginPath();
+        ctx.arc(fx + Math.cos(a) * 10, fy + Math.sin(a) * 10, 7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(fx, fy, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Draw Top-Down Single Traditional Hand with Bangles at active pinch tip
+    function drawSingleHand(tipX, tipY) {
+      if (!toggleHand.checked || tipX === null || tipY === null) return;
+
+      ctx.save();
+      ctx.translate(tipX, tipY);
+      ctx.rotate(-0.42); // Natural right-hand angle entering from top-right
+
+      // Soft drop shadow beneath hand
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(38, -28, 56, 28, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Forearm & Wrist
+      const skinGrad = ctx.createLinearGradient(0, 0, 140, -110);
+      skinGrad.addColorStop(0, '#c68652');
+      skinGrad.addColorStop(0.5, '#b6733f');
+      skinGrad.addColorStop(1, '#9a5b2c');
+
+      ctx.fillStyle = skinGrad;
+      ctx.beginPath();
+      ctx.moveTo(14, -8);
+      ctx.quadraticCurveTo(55, -42, 165, -115);
+      ctx.lineTo(195, -75);
+      ctx.quadraticCurveTo(85, -5, 36, 16);
+      ctx.closePath();
+      ctx.fill();
+
+      // Traditional Red, Green & Gold Bangles on Wrist
+      const bangleColors = ['#dc2626', '#eab308', '#15803d', '#eab308', '#b91c1c'];
+      bangleColors.forEach((col, idx) => {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 4.2;
+        ctx.beginPath();
+        ctx.moveTo(64 + idx * 5.5, -46 + idx * 3.5);
+        ctx.lineTo(86 + idx * 5.5, -14 + idx * 3.5);
+        ctx.stroke();
+      });
+
+      // Curled Fingers (Middle, Ring, Pinky)
+      ctx.fillStyle = '#ad6936';
+      ctx.beginPath();
+      ctx.ellipse(26, 12, 16, 8, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(34, 18, 14, 7, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Index Finger & Thumb Pinching Rice Powder right at (0, 0)
+      ctx.fillStyle = '#c98956';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(18, -16, 48, -22);
+      ctx.quadraticCurveTo(44, -6, 14, 3);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#bd7b47';
+      ctx.beginPath();
+      ctx.moveTo(2, 2);
+      ctx.quadraticCurveTo(22, 12, 46, 2);
+      ctx.quadraticCurveTo(38, -8, 12, -2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Pinch of white rice powder between thumb & index tip
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // Main Render Frame
+    function render() {
+      if (!floorNoiseCanvas) buildFloorTexture();
+      ctx.drawImage(floorNoiseCanvas, 0, 0);
+
+      drawCourtyardDecor();
+
+      const activeStrokes = appMode === 'preset' ? strokes : userStrokes;
+      let handTip = null;
+
+      // Phase 1 (0% -> 18%): Place traditional dots (chukkalu) one by one
+      // Phase 2 (18% -> 100%): Draw continuous strokes sequentially
+      const dotPhaseEnd = dots.length > 0 ? 0.18 : 0.0;
+
+      if (dots.length > 0) {
+        const visibleDots = progress >= dotPhaseEnd
+          ? dots.length
+          : Math.ceil((progress / dotPhaseEnd) * dots.length);
+
+        for (let i = 0; i < visibleDots; i++) {
+          const dp = toCanvas(dots[i]);
+          ctx.fillStyle = '#fcfaf5';
+          ctx.beginPath();
+          ctx.arc(dp.x, dp.y, 4.3, 0, Math.PI * 2);
+          ctx.fill();
+          if (progress < dotPhaseEnd && i === visibleDots - 1) {
+            handTip = dp;
+          }
+        }
+      }
+
+      if (activeStrokes.length > 0 && progress > dotPhaseEnd) {
+        const strokeProgress = (progress - dotPhaseEnd) / (1 - dotPhaseEnd);
+        const totalSegments = activeStrokes.reduce((acc, s) => acc + Math.max(1, s.length - 1), 0);
+        let targetSeg = strokeProgress * totalSegments;
+
+        for (let sIdx = 0; sIdx < activeStrokes.length; sIdx++) {
+          const st = activeStrokes[sIdx];
+          const segCount = Math.max(1, st.length - 1);
+          if (targetSeg >= segCount) {
+            drawRiceStroke(st, segCount);
+            targetSeg -= segCount;
+          } else if (targetSeg > 0) {
+            handTip = drawRiceStroke(st, targetSeg);
+            targetSeg = 0;
+            break;
+          } else {
+            break;
+          }
+        }
+      }
+
+      // Emit tiny rice flour dust particles while drawing
+      if (isPlaying && handTip && progress < 0.995) {
+        for (let i = 0; i < 2; i++) {
+          powderParticles.push({
+            x: handTip.x + (Math.random() - 0.5) * 6,
+            y: handTip.y + (Math.random() - 0.5) * 6,
+            vx: (Math.random() - 0.5) * 0.6,
+            vy: (Math.random() - 0.5) * 0.6,
+            life: 1.0
+          });
+        }
+      }
+
+      for (let i = powderParticles.length - 1; i >= 0; i--) {
+        const p = powderParticles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.04;
+        if (p.life <= 0) {
+          powderParticles.splice(i, 1);
+        } else {
+          ctx.fillStyle = `rgba(255, 252, 245, ${p.life * 0.75})`;
+          ctx.fillRect(p.x, p.y, 2, 2);
+        }
+      }
+
+      // Show hand while drawing (hide neatly right at 100% completion)
+      if (progress < 0.998 && handTip) {
+        drawSingleHand(handTip.x, handTip.y);
+      }
+    }
+
+    // Animation Loop
+    function loop(now) {
+      const dt = (now - lastTimestamp) / 1000;
+      lastTimestamp = now;
+
+      if (isPlaying) {
+        const step = (dt * playbackSpeed) / baseDurationSec;
+        progress += step;
+        if (progress >= 1) {
+          progress = 1;
+          if (isRecording) {
+            finishRecording();
+          } else {
+            isPlaying = false;
+            btnPlayPause.textContent = 'Replay';
+          }
+        }
+        timelineSlider.value = Math.round(progress * 1000);
+      }
+
+      const currentSec = (progress * baseDurationSec).toFixed(1);
+      progressLabel.textContent = `${Math.round(progress * 100)}% (${currentSec}s / 10.0s)`;
+
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    // Custom Draw Mode Pointer Events
+    function getPointerNorm(e) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      const px = (e.clientX - rect.left) * scaleX;
+      const py = (e.clientY - rect.top) * scaleY;
+      return toNorm(px, py);
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (appMode !== 'draw' || isRecording) return;
+      isPlaying = false;
+      btnPlayPause.textContent = 'Play';
+      progress = 1;
+      currentDrawStroke = [getPointerNorm(e)];
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!currentDrawStroke || appMode !== 'draw') return;
+      const pt = getPointerNorm(e);
+      const last = currentDrawStroke[currentDrawStroke.length - 1];
+      if (Math.hypot(pt.x - last.x, pt.y - last.y) > 0.012) {
+        currentDrawStroke.push(pt);
+        // Live preview with symmetry
+        const sym = parseInt(symmetrySelect.value, 10);
+        const tempBranches = [];
+        for (let k = 0; k < sym; k++) {
+          const ang = (k * Math.PI * 2) / sym;
+          tempBranches.push(currentDrawStroke.map(p => rotatePt(p, ang)));
+        }
+        userStrokes.push(...tempBranches);
+        render();
+        userStrokes.splice(userStrokes.length - sym, sym);
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (!currentDrawStroke) return;
+      if (currentDrawStroke.length > 1) {
+        const sym = parseInt(symmetrySelect.value, 10);
+        for (let k = 0; k < sym; k++) {
+          const ang = (k * Math.PI * 2) / sym;
+          userStrokes.push(currentDrawStroke.map(p => rotatePt(p, ang)));
+        }
+      }
+      currentDrawStroke = null;
+      progress = 1;
+      render();
+    });
+
+    // Export 10s Video (.webm) using native MediaRecorder
+    let mediaRecorder = null;
+    let recordedChunks = [];
+
+    btnRecordVideo.addEventListener('click', () => {
+      if (isRecording) return;
+      if (!canvas.captureStream || typeof MediaRecorder === 'undefined') {
+        alert('Your browser does not support native canvas video recording. Try Chrome or Edge.');
+        return;
+      }
+
+      isRecording = true;
+      recordedChunks = [];
+      playbackSpeed = 1;
+      speedSelect.value = '1';
+      progress = 0;
+      isPlaying = true;
+      btnPlayPause.textContent = 'Pause';
+      recordingBanner.classList.remove('hidden');
+      recLabel.textContent = 'Recording...';
+
+      const stream = canvas.captureStream(30);
+      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+        ? 'video/webm;codecs=vp9'
+        : 'video/webm';
+
+      mediaRecorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 5000000 });
+      mediaRecorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+      };
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(recordedChunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `sukravaram_muggu_timelapse_${Date.now()}.webm`;
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+
+      mediaRecorder.start();
+    });
+
+    function finishRecording() {
+      isRecording = false;
+      isPlaying = false;
+      btnPlayPause.textContent = 'Replay';
+      recordingBanner.classList.add('hidden');
+      recLabel.textContent = 'Export 10s Video (.webm)';
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        setTimeout(() => mediaRecorder.stop(), 250);
+      }
+    }
+
+    // Event Listeners
+    modePresetBtn.addEventListener('click', () => {
+      appMode = 'preset';
+      modePresetBtn.className = 'py-2 px-3 rounded-xl text-xs font-semibold bg-amber-500 text-stone-950 transition';
+      modeDrawBtn.className = 'py-2 px-3 rounded-xl text-xs font-semibold bg-stone-800 text-stone-300 hover:bg-stone-700 transition';
+      presetControls.classList.remove('hidden');
+      drawControls.classList.add('hidden');
+      loadPreset(presetSelect.value);
+      progress = 0;
+      isPlaying = true;
+      btnPlayPause.textContent = 'Pause';
+    });
+
+    modeDrawBtn.addEventListener('click', () => {
+      appMode = 'draw';
+      modeDrawBtn.className = 'py-2 px-3 rounded-xl text-xs font-semibold bg-amber-500 text-stone-950 transition';
+      modePresetBtn.className = 'py-2 px-3 rounded-xl text-xs font-semibold bg-stone-800 text-stone-300 hover:bg-stone-700 transition';
+      drawControls.classList.remove('hidden');
+      presetControls.classList.add('hidden');
+      dots = createDotGrid(parseInt(gridSelect.value, 10));
+      progress = 1;
+      isPlaying = false;
+      btnPlayPause.textContent = 'Play Timelapse';
+    });
+
+    presetSelect.addEventListener('change', () => {
+      loadPreset(presetSelect.value);
+      progress = 0;
+      isPlaying = true;
+      btnPlayPause.textContent = 'Pause';
+    });
+
+    gridSelect.addEventListener('change', () => {
+      dots = createDotGrid(parseInt(gridSelect.value, 10));
+    });
+
+    floorSelect.addEventListener('change', buildFloorTexture);
+
+    aspectSelect.addEventListener('change', () => {
+      if (aspectSelect.value === '9:16') {
+        canvas.width = 540;
+        canvas.height = 960;
+      } else {
+        canvas.width = 960;
+        canvas.height = 540;
+      }
+      buildFloorTexture();
+    });
+
+    speedSelect.addEventListener('change', () => {
+      playbackSpeed = parseFloat(speedSelect.value);
+    });
+
+    timelineSlider.addEventListener('input', () => {
+      isPlaying = false;
+      btnPlayPause.textContent = 'Play';
+      progress = parseInt(timelineSlider.value, 10) / 1000;
+    });
+
+    btnPlayPause.addEventListener('click', () => {
+      if (progress >= 1) progress = 0;
+      isPlaying = !isPlaying;
+      btnPlayPause.textContent = isPlaying ? 'Pause' : 'Play';
+    });
+
+    btnRestart.addEventListener('click', () => {
+      progress = 0;
+      powderParticles = [];
+      isPlaying = true;
+      btnPlayPause.textContent = 'Pause';
+    });
+
+    btnUndo.addEventListener('click', () => {
+      const sym = parseInt(symmetrySelect.value, 10);
+      if (userStrokes.length >= sym) {
+        userStrokes.splice(userStrokes.length - sym, sym);
+      } else {
+        userStrokes.pop();
+      }
+    });
+
+    btnClear.addEventListener('click', () => {
+      userStrokes = [];
+      powderParticles = [];
+    });
+
+    btnSavePng.addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = `sukravaram_muggu_${Date.now()}.png`;
+      a.click();
+    });
+
+    // Boot
+    buildFloorTexture();
+    loadPreset('lotus');
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
+
+```
+
+### Ideas You Can Ask Google AI Studio to Add Next
+
+* **MP4 Conversion / Audio Track:** Add a gentle temple bell or tanpura background audio loop using the browser's `Web Audio API` (also 100% free and offline) and mix it into the `MediaRecorder` stream.
+* **More Telugu Friday Muggulu Presets:** Add *Melikala Muggu* (looped knot rangoli), *Shankhu-Chakram*, and *Tulsi Kota* borders with customizable kumkum/pasupu (red/yellow) dot accents.
