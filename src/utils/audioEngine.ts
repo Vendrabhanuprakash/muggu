@@ -102,12 +102,72 @@ export class PeacefulAudioEngine {
     return forExport ? this.getExportAudioTrack() : null;
   }
 
+  /**
+   * Render the full music track offline in milliseconds (no real-time waiting) for fast video export.
+   */
+  public async renderOfflineTrack(mode: AudioMode, durationSec: number): Promise<AudioBuffer | null> {
+    if (mode === 'none') return null;
+
+    const sampleRate = 48000;
+    const totalSamples = Math.max(1, Math.ceil(durationSec * sampleRate));
+    const offline = new OfflineAudioContext(2, totalSamples, sampleRate);
+    const masterGain = offline.createGain();
+    masterGain.gain.setValueAtTime(0.28, 0);
+
+    const fadeStart = Math.max(0, durationSec - 1.2);
+    if (fadeStart < durationSec) {
+      masterGain.gain.setValueAtTime(0.28, fadeStart);
+      masterGain.gain.linearRampToValueAtTime(0.001, durationSec);
+    }
+    masterGain.connect(offline.destination);
+
+    if (mode === 'custom' && this.customBuffer) {
+      const src = offline.createBufferSource();
+      src.buffer = this.customBuffer;
+      src.loop = true;
+      src.connect(masterGain);
+      src.start(0);
+      return offline.startRendering();
+    }
+
+    // Schedule built-in Soft Piano arpeggio across the full target video duration
+    const stepSec = 0.58;
+    const steps = Math.ceil(durationSec / stepSec);
+    for (let step = 0; step < steps; step++) {
+      const t = step * stepSec;
+      const freq = MELODY_NOTES[step % MELODY_NOTES.length];
+      this.triggerSoftNoteOn(offline, masterGain, freq, t, 1.35, 0.22);
+      if (step % 4 === 0) {
+        const bassFreq = BASS_NOTES[Math.floor(step / 4) % BASS_NOTES.length];
+        this.triggerWarmPadOn(offline, masterGain, bassFreq, t, 2.2, 0.14);
+      }
+    }
+
+    return offline.startRendering();
+  }
+
   private triggerSoftNote(freq: number, startTime: number, duration: number, peakGain: number) {
     if (!this.ctx || !this.masterGain) return;
-    const osc1 = this.ctx.createOscillator();
-    const osc2 = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    const filter = this.ctx.createBiquadFilter();
+    this.triggerSoftNoteOn(this.ctx, this.masterGain, freq, startTime, duration, peakGain);
+  }
+
+  private triggerWarmPad(freq: number, startTime: number, duration: number, peakGain: number) {
+    if (!this.ctx || !this.masterGain) return;
+    this.triggerWarmPadOn(this.ctx, this.masterGain, freq, startTime, duration, peakGain);
+  }
+
+  private triggerSoftNoteOn(
+    ctx: BaseAudioContext,
+    dest: AudioNode,
+    freq: number,
+    startTime: number,
+    duration: number,
+    peakGain: number
+  ) {
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
 
     osc1.type = 'sine';
     osc1.frequency.setValueAtTime(freq, startTime);
@@ -115,7 +175,7 @@ export class PeacefulAudioEngine {
     osc2.type = 'triangle';
     osc2.frequency.setValueAtTime(freq * 2, startTime);
 
-    const harmonicGain = this.ctx.createGain();
+    const harmonicGain = ctx.createGain();
     harmonicGain.gain.setValueAtTime(0.18, startTime);
 
     filter.type = 'lowpass';
@@ -130,7 +190,7 @@ export class PeacefulAudioEngine {
     osc2.connect(harmonicGain);
     harmonicGain.connect(filter);
     filter.connect(gain);
-    gain.connect(this.masterGain);
+    gain.connect(dest);
 
     osc1.start(startTime);
     osc2.start(startTime);
@@ -138,10 +198,16 @@ export class PeacefulAudioEngine {
     osc2.stop(startTime + duration + 0.05);
   }
 
-  private triggerWarmPad(freq: number, startTime: number, duration: number, peakGain: number) {
-    if (!this.ctx || !this.masterGain) return;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
+  private triggerWarmPadOn(
+    ctx: BaseAudioContext,
+    dest: AudioNode,
+    freq: number,
+    startTime: number,
+    duration: number,
+    peakGain: number
+  ) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, startTime);
 
@@ -150,7 +216,7 @@ export class PeacefulAudioEngine {
     gain.gain.exponentialRampToValueAtTime(0.0005, startTime + duration);
 
     osc.connect(gain);
-    gain.connect(this.masterGain);
+    gain.connect(dest);
     osc.start(startTime);
     osc.stop(startTime + duration + 0.05);
   }

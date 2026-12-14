@@ -2,5 +2,7 @@
   "name": "Muggu Studio",
   "description": "Upload a muggu sketch or photo and generate a realistic hand-drawn rangoli tutorial video directly in your browser.",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

@@ -7,7 +7,7 @@ export type Stroke = Point[];
 
 export type StudioMode = 'upload' | 'draw' | 'preset';
 
-export type FloorTheme = 'terracotta' | 'slate' | 'charcoal' | 'paper';
+export type FloorTheme = 'terracotta' | 'slate' | 'charcoal' | 'paper' | 'custom';
 
 export type AspectRatio = '16:9' | '9:16';
 

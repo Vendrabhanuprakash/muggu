@@ -27,7 +27,7 @@ export function rotatePoint(pt: Point, angle: number): Point {
   };
 }
 
-export function createDotGrid(n: number, span = 1.2): Point[] {
+export function createDotGrid(n: number, span = 1.15): Point[] {
   if (n <= 0) return [];
   const pts: Point[] = [];
   const step = n > 1 ? span / (n - 1) : 0;
@@ -35,6 +35,39 @@ export function createDotGrid(n: number, span = 1.2): Point[] {
   for (let r = 0; r < n; r++) {
     for (let c = 0; c < n; c++) {
       pts.push({x: start + c * step, y: start + r * step});
+    }
+  }
+  return pts;
+}
+
+/**
+ * Creates a traditional decreasing-ends diamond muggu dot grid (e.g., 4×1 => 1,2,3,4,3,2,1).
+ * Middle row has `midCount` dots, decreasing by `step` (1 or 2) toward top and bottom ends.
+ */
+export function createDiamondDotGrid(midCount: number, endCount = 1, step = 1, span = 1.24): Point[] {
+  if (midCount <= 0) return [];
+  const counts: number[] = [];
+  for (let c = endCount; c < midCount; c += step) {
+    counts.push(c);
+  }
+  counts.push(midCount);
+  for (let c = midCount - step; c >= endCount; c -= step) {
+    counts.push(c);
+  }
+
+  const totalRows = counts.length;
+  const maxCols = midCount;
+  const dx = maxCols > 1 ? span / (maxCols - 1) : 0;
+  const dy = totalRows > 1 ? span / (totalRows - 1) : 0;
+  const startY = -((totalRows - 1) * dy) / 2;
+
+  const pts: Point[] = [];
+  for (let r = 0; r < totalRows; r++) {
+    const count = counts[r];
+    const y = startY + r * dy;
+    const startX = -((count - 1) * dx) / 2;
+    for (let c = 0; c < count; c++) {
+      pts.push({x: startX + c * dx, y});
     }
   }
   return pts;

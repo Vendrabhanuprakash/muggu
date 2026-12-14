@@ -11,9 +11,18 @@ export interface RenderConfig {
   showPencilBrand: boolean;
   strokeWidth: number;
   dotRadius: number;
+  lightBackground?: boolean;
   customHandImage?: HTMLImageElement | null;
   referenceImage?: HTMLImageElement | null;
   referenceOpacity?: number;
+  referenceOffset?: Point;
+  referenceScale?: number;
+}
+
+export interface CustomFloorOptions {
+  image?: HTMLImageElement | null;
+  dimOpacity?: number;
+  fit?: 'cover' | 'contain';
 }
 
 export interface TimelineSegment {
@@ -71,7 +80,11 @@ function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
-export function buildAnimationTimeline(dots: Point[], strokes: Stroke[]): BuiltTimeline {
+export function buildAnimationTimeline(
+  dots: Point[],
+  strokes: Stroke[],
+  durationSec = 22
+): BuiltTimeline {
   interface RawEvent {
     kind: TimelineSegment['kind'];
     weight: number;
@@ -82,7 +95,7 @@ export function buildAnimationTimeline(dots: Point[], strokes: Stroke[]): BuiltT
     strokeLength?: number;
   }
 
-  const events: RawEvent[] = [];
+  const drawEvents: RawEvent[] = [];
   const offscreenStart: Point = {x: 1.55, y: 0.35};
   const offscreenEnd: Point = {x: 1.65, y: 0.45};
 
@@ -93,14 +106,6 @@ export function buildAnimationTimeline(dots: Point[], strokes: Stroke[]): BuiltT
       ? strokes[0][0]
       : {x: 0, y: 0};
 
-  // Smooth entry from right
-  events.push({
-    kind: 'enter',
-    weight: 0.32,
-    from: offscreenStart,
-    to: firstTarget,
-  });
-
   let cursor = firstTarget;
 
   // Phase 1: Dots (chukkalu)
@@ -108,14 +113,14 @@ export function buildAnimationTimeline(dots: Point[], strokes: Stroke[]): BuiltT
     const d = dots[i];
     const dist = Math.hypot(d.x - cursor.x, d.y - cursor.y);
     if (i > 0 && dist > 0.015) {
-      events.push({
+      drawEvents.push({
         kind: 'glide',
         weight: Math.min(0.18, Math.max(0.04, dist * 0.16)),
         from: cursor,
         to: d,
       });
     }
-    events.push({
+    drawEvents.push({
       kind: 'dot',
       weight: 0.08,
       dotIndex: i,
@@ -133,7 +138,7 @@ export function buildAnimationTimeline(dots: Point[], strokes: Stroke[]): BuiltT
     const dist = Math.hypot(startPt.x - cursor.x, startPt.y - cursor.y);
 
     if (dist > 0.02) {
-      events.push({
+      drawEvents.push({
         kind: 'glide',
         weight: Math.min(0.28, Math.max(0.06, dist * 0.24)),
         from: cursor,
@@ -142,7 +147,7 @@ export function buildAnimationTimeline(dots: Point[], strokes: Stroke[]): BuiltT
     }
 
     const len = strokeArcLength(s);
-    events.push({
+    drawEvents.push({
       kind: 'stroke',
       weight: Math.max(0.15, len * 0.95),
       strokeIndex: i,
@@ -151,19 +156,34 @@ export function buildAnimationTimeline(dots: Point[], strokes: Stroke[]): BuiltT
     cursor = endPt;
   }
 
-  // Smooth exit off-screen right
-  events.push({
-    kind: 'exit',
-    weight: 0.35,
-    from: cursor,
-    to: offscreenEnd,
-  });
+  const drawWeight = drawEvents.reduce((acc, e) => acc + e.weight, 0);
+  const safeDur = Math.max(3, durationSec);
+  const enterSec = Math.min(0.95, safeDur * 0.07);
+  const exitSec = Math.min(1.0, safeDur * 0.08);
+  const holdSec = Math.min(1.8, safeDur * 0.12);
+  const drawSec = Math.max(0.5, safeDur - enterSec - exitSec - holdSec);
 
-  // Final hold on completed muggu
-  events.push({
-    kind: 'hold',
-    weight: 0.55,
-  });
+  const unitPerSec = drawWeight > 0 ? drawWeight / drawSec : 1;
+
+  const events: RawEvent[] = [
+    {
+      kind: 'enter',
+      weight: enterSec * unitPerSec,
+      from: offscreenStart,
+      to: firstTarget,
+    },
+    ...drawEvents,
+    {
+      kind: 'exit',
+      weight: exitSec * unitPerSec,
+      from: cursor,
+      to: offscreenEnd,
+    },
+    {
+      kind: 'hold',
+      weight: holdSec * unitPerSec,
+    },
+  ];
 
   const totalWeight = events.reduce((acc, e) => acc + e.weight, 0) || 1;
   let acc = 0;
@@ -192,13 +212,55 @@ export function buildAnimationTimeline(dots: Point[], strokes: Stroke[]): BuiltT
 export function buildFloorBackground(
   width: number,
   height: number,
-  theme: FloorTheme
+  theme: FloorTheme,
+  customOptions?: CustomFloorOptions
 ): HTMLCanvasElement {
   const bg = document.createElement('canvas');
   bg.width = width;
   bg.height = height;
   const bctx = bg.getContext('2d');
   if (!bctx) return bg;
+
+  if (theme === 'custom') {
+    bctx.fillStyle = '#141210';
+    bctx.fillRect(0, 0, width, height);
+
+    const img = customOptions?.image;
+    if (img) {
+      const imgW = Math.max(1, img.naturalWidth || img.width);
+      const imgH = Math.max(1, img.naturalHeight || img.height);
+      const fit = customOptions?.fit ?? 'cover';
+
+      if (fit === 'contain') {
+        // Soft filled backdrop behind fitted photo so there are no harsh black bars
+        const coverScale = Math.max(width / imgW, height / imgH);
+        const cw = imgW * coverScale;
+        const ch = imgH * coverScale;
+        bctx.save();
+        bctx.filter = 'blur(22px) brightness(0.55)';
+        bctx.drawImage(img, (width - cw) / 2, (height - ch) / 2, cw, ch);
+        bctx.restore();
+
+        const containScale = Math.min(width / imgW, height / imgH);
+        const dw = imgW * containScale;
+        const dh = imgH * containScale;
+        bctx.drawImage(img, (width - dw) / 2, (height - dh) / 2, dw, dh);
+      } else {
+        const coverScale = Math.max(width / imgW, height / imgH);
+        const dw = imgW * coverScale;
+        const dh = imgH * coverScale;
+        bctx.drawImage(img, (width - dw) / 2, (height - dh) / 2, dw, dh);
+      }
+    }
+
+    const dim = Math.max(0, Math.min(0.75, customOptions?.dimOpacity ?? 0.18));
+    if (dim > 0) {
+      bctx.fillStyle = `rgba(10, 8, 6, ${dim})`;
+      bctx.fillRect(0, 0, width, height);
+    }
+
+    return bg;
+  }
 
   if (theme === 'terracotta') {
     const rad = bctx.createRadialGradient(
@@ -374,7 +436,7 @@ export function renderMugguFrame(
 ) {
   const width = floorCanvas.width;
   const height = floorCanvas.height;
-  const isLightBg = config.floorTheme === 'paper';
+  const isLightBg = config.lightBackground ?? config.floorTheme === 'paper';
 
   ctx.clearRect(0, 0, width, height);
   ctx.drawImage(floorCanvas, 0, 0);
@@ -383,14 +445,18 @@ export function renderMugguFrame(
     const {cx, cy, radius} = getStageTransform(width, height);
     const imgW = config.referenceImage.naturalWidth || config.referenceImage.width;
     const imgH = config.referenceImage.naturalHeight || config.referenceImage.height;
-    const maxSpan = radius * 1.65;
+    const refOffset = config.referenceOffset ?? {x: 0, y: 0};
+    const refScale = config.referenceScale ?? 1;
+    const maxSpan = radius * 1.65 * refScale;
     const s = maxSpan / Math.max(1, imgW, imgH);
+    const drawCx = cx + refOffset.x * radius;
+    const drawCy = cy + refOffset.y * radius;
     ctx.save();
     ctx.globalAlpha = config.referenceOpacity ?? 0.3;
     ctx.drawImage(
       config.referenceImage,
-      cx - (imgW * s) / 2,
-      cy - (imgH * s) / 2,
+      drawCx - (imgW * s) / 2,
+      drawCy - (imgH * s) / 2,
       imgW * s,
       imgH * s
     );
